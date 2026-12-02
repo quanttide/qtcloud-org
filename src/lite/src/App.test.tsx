@@ -6,12 +6,12 @@ import App from './App'
 import { people, orgs } from './data/people'
 
 // 冒烟：外壳（品牌 + 导航）与本批人事数据都必须渲染/存在
-describe('组织中心外壳', () => {
+describe('组织云 Lite 外壳', () => {
   const renderApp = () => render(<MemoryRouter><App /></MemoryRouter>)
 
   it('品牌', () => {
     renderApp()
-    expect(screen.getAllByText(/量潮组织中心/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/量潮组织云 Lite/).length).toBeGreaterThan(0)
   })
 
   it('导航三入口', () => {

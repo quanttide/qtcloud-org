@@ -1,6 +1,6 @@
-# 量潮组织 Lite
+# 量潮组织云 Lite
 
-量潮组织中心：组织管理档案的公开展示端——组织架构、部门设置、职级体系、治理架构与人物名单，一站看全。
+量潮组织云 Lite：组织管理档案的公开展示端——组织架构、部门设置、职级体系、治理架构与人物名单，一站看全。
 
 Web 形态，React + Vite + TypeScript + vitest + eslint，遵循同族 `qtclass-lite` 惯例；2026-12-02 整体承接 qtorg 站点（`qtorg/src/site` 全量迁入），`org.quanttide.com` 随之下线。
 

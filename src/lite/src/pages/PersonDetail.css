@@ -98,3 +98,21 @@
 .academic-achievements li {
   margin: 6px 0;
 }
+
+/* 手机端：人物头部竖排，头像缩小 */
+@media (max-width: 640px) {
+  .person-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+  }
+
+  .person-photo {
+    width: 72px;
+    height: 72px;
+  }
+
+  .title-group {
+    padding: 12px 14px;
+  }
+}

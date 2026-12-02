@@ -508,3 +508,123 @@ footer {
 .home-people-more:hover {
   text-decoration: underline;
 }
+
+/* ── 手机端适配（≤ 640px） ──────────────────────────────────── */
+
+@media (max-width: 640px) {
+  .app {
+    padding: 1rem;
+  }
+
+  header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding-bottom: 0.75rem;
+    margin-bottom: 1.25rem;
+  }
+
+  header h1 {
+    font-size: 1.25rem;
+  }
+
+  header nav {
+    gap: 1.5rem;
+  }
+
+  .hero {
+    padding: 2rem 0;
+  }
+
+  .hero h2 {
+    font-size: 1.6rem;
+  }
+
+  .hero p {
+    font-size: 1rem;
+  }
+
+  .home-section {
+    margin-bottom: 2rem;
+  }
+
+  .home-section-header {
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+
+  .home-section-header h3 {
+    font-size: 1.2rem;
+  }
+
+  .org-grid,
+  .department-grid {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+    padding: 1rem 0;
+  }
+
+  .org-card {
+    padding: 1.5rem;
+  }
+
+  .org-card-icon {
+    font-size: 2.25rem;
+  }
+
+  .page-header,
+  .page-section {
+    padding: 1.25rem;
+    border-radius: 10px;
+    margin-bottom: 1rem;
+  }
+
+  .page-header h2 {
+    font-size: 1.4rem;
+  }
+
+  .page-header .subtitle {
+    font-size: 0.95rem;
+  }
+
+  .page-section h3,
+  .rank-section h3 {
+    font-size: 1.15rem;
+  }
+
+  .page-section ul {
+    margin-left: 1rem;
+  }
+
+  .rank-table th,
+  .rank-table td {
+    padding: 0.5rem 0.4rem;
+    font-size: 0.85rem;
+  }
+
+  .rank-table {
+    table-layout: fixed;
+    word-break: break-word;
+  }
+
+  .org-tree-new {
+    padding: 1rem 0;
+  }
+
+  .tree-node {
+    padding: 0.5rem 0.85rem;
+    font-size: 0.8rem;
+  }
+
+  .governance-grid,
+  .member-types,
+  .team-grid {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+
+  footer {
+    margin-top: 2rem;
+    padding: 1rem 0;
+  }
+}

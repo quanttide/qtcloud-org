@@ -4,7 +4,7 @@ export default function App() {
   return (
     <div className="app">
       <header>
-        <h1>量潮组织中心</h1>
+        <h1>量潮组织云 Lite</h1>
         <nav>
           <Link to="/">首页</Link>
           <Link to="/orgs">组织</Link>

@@ -6,7 +6,7 @@ export default function Home() {
   return (
     <section className="home">
       <div className="hero">
-        <h2>量潮组织中心</h2>
+        <h2>量潮组织云 Lite</h2>
         <p>公开披露组织管理档案的组织信息，包括组织架构、部门设置、岗位体系与治理架构。</p>
       </div>
 

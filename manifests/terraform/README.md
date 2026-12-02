@@ -7,7 +7,7 @@
 | 维度 | 选型 | 说明 |
 |------|------|------|
 | 客户端形态 | Flutter Web（工作台） | `src/studio`，`flutter build web --release` 产出站点 |
-| 客户端形态 | Web 查表端（lite） | `src/lite`，`npm run build` 产出静态站（拟替代 qtorg 站点） |
+| 客户端形态 | Web 展示端（lite） | `src/lite`，`npm run build` 产出静态站（已承接 qtorg 站点，原 org.quanttide.com 下线） |
 | 发布分发 | 阿里云 OSS 桶 `qtcloud-org-studio` | 静态网站托管（index.html 默认页）+ 公共读 |
 | 发布分发 | 阿里云 OSS 桶 `qtcloud-org-lite` | 静态网站托管（index.html + 404 单页回退）+ 公共读（`lite.tf`） |
 | CDN | 阿里云 CDN `org.cloud.quanttide.com` | 源站 OSS（域名回源），泛域名证书 `*.quanttide.com`（acme.sh 签发，续期后重跑 `scripts/configure-cloud-cdn.sh`） |
@@ -30,6 +30,7 @@
 - 基础设施：`terraform apply`（`lite.tf` 桶 + `cdn.tf` CDN 域名 / 强制 HTTPS / DNS CNAME）
 - 构建上传：`.github/workflows/deploy-lite.yml`（推送 tag `lite/*` 触发 → npm ci + vite build → ossutil cp → 刷新 CDN；不设手动触发）
 - 证书（2026-11-03 已落地）：acme.sh DNS-01 签发单域名 `lite.org.cloud.quanttide.com`（`*.quanttide.com` 只覆盖一层子域，不覆盖二级子域），`SetCdnDomainSSLCertificate` 绑定；续期 reloadcmd 为 `~/.acme.sh/deploy-cdn-cert-org-lite.sh`（与 deploy-cdn-cert-org.sh 同款）
+- 上线（2026-11-03 lite/v0.1.0-alpha.1 名单首切片；2026-12-02 lite/v0.1.0 整体承接站点全量页面）
 - 验证（2026-11-03）：DNS CNAME 解析 ✓、HTTP 301 → HTTPS ✓、HTTPS 握手 ✓；桶内尚无产物，首访 404——首发 `lite/*` tag 上传后为 200（版本号由用户定）
 
 ## 关键操作记录（手动部署踩坑，参考 qtclass）

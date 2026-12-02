@@ -1,33 +1,48 @@
-import { ROSTER } from '../data/roster'
+import { Link } from 'react-router-dom'
+import { PersonCard } from '../components'
+import { orgs, peopleSorted } from '../data/people'
 
-// 首屏即查表：按组织 → 机构分组列职务，无导航、无配置——看谁在什么位子上
-function Home() {
+export default function Home() {
   return (
-    <main>
-      <p className="rosterHint">职务查表：组织 → 机构 → 任职</p>
-      {ROSTER.orgs.map((org) => (
-        <section key={org.id} className="orgSection">
-          <div className="orgHead">
-            <h2>{org.name}</h2>
-            {org.note && <span className="orgNote">{org.note}</span>}
-          </div>
-          {org.groups.map((group) => (
-            <div key={group.title} className="orgGroup">
-              <h3>{group.title}</h3>
-              <ul className="entryList">
-                {group.entries.map((entry) => (
-                  <li key={entry.name} className="entryRow">
-                    <span className="entryName">{entry.name}</span>
-                    <span className="entryTitle">{entry.title}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+    <section className="home">
+      <div className="hero">
+        <h2>量潮组织中心</h2>
+        <p>公开披露组织管理档案的组织信息，包括组织架构、部门设置、岗位体系与治理架构。</p>
+      </div>
+
+      <div className="home-section">
+        <div className="home-section-header">
+          <h3>组织</h3>
+          <Link to="/orgs" className="home-section-more">全部组织 →</Link>
+        </div>
+        <div className="org-grid">
+          {orgs.map(org => (
+            <Link key={org.id} to={org.path} className="org-card">
+              <div className="org-card-icon">{org.icon}</div>
+              <h3>{org.name}</h3>
+              <p>{org.tagline}</p>
+            </Link>
           ))}
-        </section>
-      ))}
-    </main>
+        </div>
+      </div>
+
+      <div className="home-section">
+        <div className="home-section-header">
+          <h3>核心人物</h3>
+          <Link to="/people" className="home-section-more">全部人物 →</Link>
+        </div>
+        <div className="team-grid">
+          {peopleSorted.slice(0, 5).map(p => (
+            <PersonCard
+              key={p.id}
+              id={p.id}
+              name={p.name}
+              title={p.primary}
+              orgs={[...new Set(p.titles.map(t => t.org))]}
+            />
+          ))}
+        </div>
+      </div>
+    </section>
   )
 }
-
-export default Home

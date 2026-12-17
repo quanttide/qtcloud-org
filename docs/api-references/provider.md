@@ -13,8 +13,8 @@ qtcloud-org provider 的 HTTP 接口清单，供组织云 Studio 消费：组织
 | 失败响应 | `{"error": "..."}` + HTTP 状态码 |
 | 公开读 | 无 token，仅结构数据：`/healthz`、`/version`、`/organizations`、`/departments`、`/positions` |
 | 内部读 | 需登录（任一有效用户 token，不要求 `role=admin`）：`/members`、`/members/{id}`、`/groups`、`/report-relations`、`/change-records`、`/monitor/status` |
-| 写接口 | 需管理员，`Authorization: Bearer <token>`，经 qtcloud-auth 核对且 `role=admin` |
-| ETag | 资源级（该资源规范 JSON 的 SHA-256）；单资源 GET 带 ETag，PUT / DELETE 可带 `If-Match`，不匹配回 412；详情见下方「ETag 与并发控制」 |
+| 写接口 | 需管理员，`Authorization: Bearer <token>`，经 qtcloud-auth 核对且 `role=admin`；`POST /member-events` 另接受人事云服务凭据 |
+| ETag | 资源级（该资源规范 JSON 的 SHA-256）；单资源 GET 带 ETag，列表响应不带；PUT / DELETE 必须带 `If-Match`，缺失回 428，不匹配回 412；详情见下方「ETag 与并发控制」 |
 | 存储 | 由 `QTCLOUD_ORG_STORE` 选择：`memory`（默认，测试用）或 `oss`（生产，每表一个对象） |
 | 脱敏 | 所有接口不返回邮箱、手机号、客户名与链接；公开读不含任何人员信息；内部读仍只保留姓名、职务与工作内容 |
 
@@ -28,9 +28,18 @@ qtcloud-org provider 的 HTTP 接口清单，供组织云 Studio 消费：组织
 | 401 | 未登录或凭据无效 |
 | 403 | 非管理员 |
 | 404 | 资源不存在 |
-| 409 | 名称冲突或删除护栏拦截 |
-| 412 | `If-Match` 过期 |
+| 409 | 名称冲突、重复关系或删除护栏拦截 |
+| 412 | `If-Match` 与当前资源 ETag 不一致 |
+| 428 | PUT / DELETE 缺失 `If-Match` |
 | 502 | 上游不可用（如认证服务、飞书同步） |
+
+## 分页与快照语义
+
+列表类接口（`/members`、`/change-records`）采用统一分页封套 `{"items": [...], "nextCursor": "..."}`，`nextCursor` 为 `null` 表示没有下一页。
+
+- **游标**：不透明字符串，服务端编码数据结构，客户端不解析、不构造；篡改游标回 400 `invalid cursor`。
+- **快照分页**：游标绑定开始遍历时的数据版本（快照）。一次完整遍历里，新增、更新、删除均不改变已处理出来的一致性视图，不重复、不遗漏；快照有效期 15 分钟，过期回 400 `cursor expired`，客户端需从头开始新一次遍历（新遍历能看到期间发生的变化）。
+- **排序稳定**：成员名单按 `name` 或 `updatedAt` 排序时以 `id` 作为第二排序键；变更记录按 `timestamp` 倒序时以 `id` 倒序作为第二排序键。
 
 ## 端点
 
@@ -64,6 +73,7 @@ qtcloud-org provider 的 HTTP 接口清单，供组织云 Studio 消费：组织
 | DELETE | `/report-relations/{id}` | 管理员 | 解除汇报关系 |
 | GET | `/change-records` | 内部 | 变更记录（职位监测数据源，分页，支持来源筛选） |
 | GET | `/change-records/{id}` | 内部 | 单条变更记录 |
+| POST | `/member-events` | 服务 | 消费人事云成员状态事件（离职联动，幂等） |
 
 ## 辅助接口
 
@@ -306,7 +316,7 @@ curl "https://api.quanttide.com/qtcloud-org/departments?organizationId=org_base"
 | `q` | 否 | 关键词，只匹配成员姓名，不区分大小写 |
 | `sort` | 否 | `name`（默认，按姓名升序，同姓名按 `id` 升序）/ `updatedAt`（最近核对优先，同时间按 `id` 升序） |
 | `limit` | 否 | 每页条数，默认 50，最大 200 |
-| `cursor` | 否 | 不透明游标，取上一页返回的 `nextCursor`，首页不传；客户端不解析其内容 |
+| `cursor` | 否 | 不透明游标，取上一页返回的 `nextCursor`，首页不传；快照语义见「分页与快照语义」 |
 
 ```bash
 curl "https://api.quanttide.com/qtcloud-org/members?departmentId=dept_governance&q=张三&limit=50"
@@ -455,8 +465,43 @@ curl "https://api.quanttide.com/qtcloud-org/members?departmentId=dept_governance
 ### 删除与离任处理
 
 - 岗位存在 active 汇报关系时不可删（409 `position has report relations`）；部门存在 active 汇报关系时不可删（409 `department has report relations`）；护栏检查该对象是否出现在任一 active 关系的两端（岗位：源端 `positionId` 或目标端 `reportsToType=position`；部门：目标端 `reportsToType=department`）；
-- 成员状态由人事云权威维护：人事云写入成员 `status=departed` 后，Provider 在消费该变更时于**同一事务**内完成三件事：更新成员状态、将该成员相关的 active 汇报关系置 `active=false`、追加一条变更记录（`source=feishu` 或对应同步来源）；不同步停用关系或不同步留痕视为事务失败，整体回滚；
+- 成员状态由人事云权威维护：人事云通过 `POST /member-events` 推送 `departed` 事件（带 `eventId`），Provider 消费该事件时于**同一事务**内完成三件事：更新成员状态、将该成员相关的 active 汇报关系置 `active=false`、追加一条 `source=feishu` 的变更记录；不同步停用关系或不同步留痕视为事务失败，整体回滚；
 - 汇报关系本身用 `DELETE` 解除，解除同样留痕。
+
+### POST /member-events
+
+人事云向 Provider 推送成员状态事件，由 Provider 消费并联动停用汇报关系。访问档为服务：需管理员 `Authorization: Bearer <token>` 或人事云服务凭据。
+
+```json
+{
+  "eventId": "hr.member.departed:mem_001:2026-12-17T04:00:00Z",
+  "memberId": "mem_001",
+  "status": "departed",
+  "occurredAt": "2026-12-17T04:00:00Z"
+}
+```
+
+| 参数 | 必填 | 说明 |
+|------|------|------|
+| `eventId` | 是 | 上游事件唯一标识，幂等键；缺失回 400 `eventId is required` |
+| `memberId` | 是 | 成员 id，不存在回 404 `member not found` |
+| `status` | 是 | 目前只接受 `departed`，其他值回 400 `unsupported member status` |
+| `occurredAt` | 是 | 事件发生时间，ISO 8601 UTC |
+
+成功响应 200：
+
+```json
+{
+  "eventId": "hr.member.departed:mem_001:2026-12-17T04:00:00Z",
+  "applied": true,
+  "deactivatedRelations": 2,
+  "changeRecordId": "chg_101"
+}
+```
+
+- **幂等**：Provider 持久化已消费的 `eventId`（去重存储）；同一 `eventId` 重复推送返回 200 与首次结果一致、`applied=false`，不重复停用关系、不重复写留痕；
+- **事务**：成员状态更新、关系停用、变更记录写入与 `eventId` 落库在同一事务提交，任一步失败整体回滚；
+- **ETag**：事务提交后成员与受影响关系的 ETag 同步更新。
 
 ### POST /report-relations · PUT /report-relations/{id} · DELETE /report-relations/{id}
 
@@ -470,14 +515,14 @@ curl "https://api.quanttide.com/qtcloud-org/members?departmentId=dept_governance
 
 | 参数 | 说明 |
 |------|------|
-| `source` | `feishu`（飞书职位变动）/ `local`（本地编辑留痕），缺省返回两者 |
+| `source` | `feishu`（外部同步来源：飞书名册、群消息、本人私信、人事云成员事件）/ `local`（工作台编辑），缺省返回两者 |
 | `objectType` | `organization` / `department` / `position` / `member` / `group` / `reportRelation` |
 | `objectId` | 指定对象 |
 | `since` | ISO 8601，只返回该时间之后 |
 | `limit` | 默认 50，最大 200 |
-| `cursor` | 不透明游标，取上一页返回的 `nextCursor`，首页不传；客户端不解析其内容 |
+| `cursor` | 不透明游标，取上一页返回的 `nextCursor`，首页不传；快照语义见「分页与快照语义」 |
 
-按 `timestamp` 倒序分页返回，同一时间按 `id` 倒序作为稳定排序键（连续翻页不重复、不遗漏），响应为列表封套 `{"items": [...], "nextCursor": "..."}`。飞书侧记录只保留职位与职务相关信息，已脱敏（不含邮箱、客户名、链接等）。
+按 `timestamp` 倒序分页返回，同一时间按 `id` 倒序作为稳定排序键（连续翻页不重复、不遗漏）。`source=feishu` 为外部同步来源（含飞书名册、群消息、本人私信与人事云成员事件），`source=local` 为工作台编辑；飞书侧记录只保留职位与职务相关信息，已脱敏（不含邮箱、客户名、链接等）。
 
 ```bash
 curl "https://api.quanttide.com/qtcloud-org/change-records?source=local&limit=20"
@@ -511,7 +556,7 @@ curl "https://api.quanttide.com/qtcloud-org/change-records?source=local&limit=20
 | 字段 | 类型 | 说明 |
 |------|------|------|
 | `id` | string | 变更记录标识 |
-| `source` | string | `feishu` / `local` |
+| `source` | string | `feishu`（外部同步，含人事云成员事件）/ `local`（工作台编辑） |
 | `objectType` | string | 被改对象类型 |
 | `objectId` | string | 被改对象 id |
 | `objectName` | string | 被改对象名称（列表「对象」列） |
@@ -536,10 +581,10 @@ curl "https://api.quanttide.com/qtcloud-org/change-records?source=local&limit=20
 
 | 项 | 规则 |
 |----|------|
-| 覆盖范围 | 资源级：单个资源（组织、部门、岗位、成员、分组、汇报关系）的规范 JSON 的 SHA-256；列表响应不带 ETag |
-| 读取 | 单资源 GET（`/organizations/{id}`、`/members/{id}` 等）返回 `ETag` 响应头，PUT 响应的新 ETag 同位置返回 |
-| PUT | 支持 `If-Match`：与当前资源 ETag 一致才执行，否则 412；不带 `If-Match` 则无条件覆盖 |
-| DELETE | 支持可选 `If-Match`：带上则校验 ETag，不带则直接执行（资源不存在回 404） |
+| 范围 | 资源级：单个资源（组织、部门、岗位、成员、分组、汇报关系）的规范 JSON 的 SHA-256；不使用表级 ETag；列表响应不带 ETag |
+| 读 | 单资源 GET（`/organizations/{id}`、`/members/{id}` 等）返回 `ETag` 响应头；PUT 成功后返回新资源的 `ETag` |
+| PUT | 必须带 `If-Match`：缺失回 428 `precondition required`；与当前资源 ETag 一致才执行，否则 412；不提供免校验覆盖 |
+| DELETE | 必须带 `If-Match`：缺失回 428 `precondition required`；不一致回 412；资源不存在回 404 |
 | POST | 不校验 ETag（创建新资源无并发基线），返回 201 与新资源 `ETag` |
-| 不带 `If-Match` | 仅允许导入 / 迁移脚本无条件执行；Studio 正式客户端写操作必须带读时拿到的 `If-Match` |
-| 联动写入 | 离职停用关系、删除归档、自动留痕等在多表同时写入时，于同一事务内提交（关系表、成员表、变更记录表原子一致）；事务提交后相关资源 ETag 随之变化，不存在只改关系未写审计的中间状态 |
+| 导入 / 迁移 | 走同样的规则：逐条 POST 或先 GET 拿当前 ETag 再 PUT，不存在绕过并发保护的特殊通道 |
+| 联动写入 | 离职事件处理、删除归档、自动留痕等在多表同时写入时，于同一事务内提交（关系表、成员表、变更记录表、事件去重表原子一致）；事务提交后相关资源 ETag 随之变化，不存在只改关系未写审计的中间状态 |

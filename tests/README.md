@@ -8,17 +8,17 @@
 
 计划中的测试组成（与同族应用的 tests/ 惯例一致，使用 pytest，Python ≥ 3.12）：
 
-- `test_provider.py` — Provider API 契约测试：起本地服务与认证 mock，逐项断言接口、字段、权限、图约束、并发与审计。
+- `test_provider.py` — Provider API 契约测试：基于内存参考 Provider 起本地 HTTP 服务，逐项断言接口、字段、权限、图约束、并发与审计。
 - `test_studio.py` — Studio 页面集成测试：Flutter 桌面/Web 自动化，以语义树、稳定 Key 与控件状态断言为主（Xvfb + 截图 + OCR/模板匹配仅作降级参考；缺少工具时自动跳过），覆盖五个页面、交互与响应式。
-- `test_e2e_flow.py` — 端到端业务闭环测试：Studio 操作真实 Provider，验证一次组织调整在组织图、成员台账、职位监测中的一致性。
+- `test_e2e_flow.py` — 端到端业务闭环测试：经同一 HTTP 契约跑通六条业务闭环，验证数据、留痕与权限边界一致。
 - `fixtures/` — 组织 / 部门 / 岗位 / 成员 / 分组 / 汇报关系 / 变更记录模拟数据。
-- `utils/` — 测试辅助：起停服务、认证 mock、GUI 驱动与截图。
+- `utils/` — `provider.py`：内存参考 Provider（按 Provider 规格实现的测试替身，起本地 HTTP 服务）与规格化客户端；后续真实 Provider 落地时替换同一客户端入口。
 
 ## 环境与夹具
 
 | 组件 | 说明 |
 |------|------|
-| Provider | 本地二进制，`QTCLOUD_ORG_STORE=memory`，每例重置夹具 |
+| Provider | 内存参考 Provider（`tests/utils/provider.py`，`memory` 存储），每例重置夹具 |
 | 认证 mock | 签发三类身份：匿名、普通登录用户（非 admin）、管理员（`role=admin`）；提供固定有效 token |
 | 成员状态上游 mock | 模拟人事云写入成员 `departed` 变更 |
 | Studio | 连接本地 Provider，覆盖桌面（≥1024px）、中屏（768–1023px）、窄屏（<768px）三档视口 |

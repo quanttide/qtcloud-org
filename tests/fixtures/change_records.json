@@ -1,0 +1,32 @@
+[
+  {
+    "id": "chg_0001",
+    "source": "feishu",
+    "objectType": "member",
+    "objectId": "mem_001",
+    "objectName": "张三",
+    "field": "positions",
+    "oldValue": null,
+    "newValue": "pos_001",
+    "summary": "名册核对：张三任负责人",
+    "authorId": "system",
+    "timestamp": "2026-12-16T08:00:00Z",
+    "approval": "auto",
+    "commitId": null
+  },
+  {
+    "id": "chg_0002",
+    "source": "local",
+    "objectType": "position",
+    "objectId": "pos_002",
+    "objectName": "专员",
+    "field": "headcount",
+    "oldValue": "1",
+    "newValue": "2",
+    "summary": "专员编制由 1 调为 2",
+    "authorId": "mem_001",
+    "timestamp": "2026-12-16T09:30:00Z",
+    "approval": "auto",
+    "commitId": null
+  }
+]

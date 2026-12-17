@@ -1,0 +1,5 @@
+[
+  {"id": "pos_001", "departmentId": "dept_governance", "name": "负责人", "headcount": 1, "filled": 1, "status": "active"},
+  {"id": "pos_002", "departmentId": "dept_governance", "name": "专员", "headcount": 2, "filled": 1, "status": "active"},
+  {"id": "pos_c1", "departmentId": "dept_c1_business", "name": "班级负责人", "headcount": 1, "filled": 1, "status": "active"}
+]

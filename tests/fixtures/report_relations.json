@@ -1,0 +1,29 @@
+[
+  {
+    "id": "rel_001",
+    "organizationId": "org_base",
+    "memberId": "mem_001",
+    "positionId": "pos_001",
+    "reportsToType": "department",
+    "reportsToId": "dept_congress",
+    "active": true
+  },
+  {
+    "id": "rel_002",
+    "organizationId": "org_base",
+    "memberId": "mem_002",
+    "positionId": "pos_002",
+    "reportsToType": "member",
+    "reportsToId": "mem_001",
+    "active": true
+  },
+  {
+    "id": "rel_c1",
+    "organizationId": "org_class_1",
+    "memberId": "mem_005",
+    "positionId": "pos_c1",
+    "reportsToType": "department",
+    "reportsToId": "dept_c1_top",
+    "active": true
+  }
+]

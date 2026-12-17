@@ -1,0 +1,10 @@
+[
+  {
+    "id": "grp_001",
+    "organizationId": "org_class_1",
+    "name": "课程组",
+    "duty": "课程研发",
+    "memberIds": ["mem_003"],
+    "updatedAt": "2026-12-16T02:00:00Z"
+  }
+]

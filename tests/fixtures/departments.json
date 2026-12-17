@@ -1,0 +1,7 @@
+[
+  {"id": "dept_congress", "organizationId": "org_base", "name": "代表大会", "parentId": null, "leaderId": null, "status": "active", "order": 0},
+  {"id": "dept_governance", "organizationId": "org_base", "name": "治理与决策机构", "parentId": "dept_congress", "leaderId": "mem_001", "status": "active", "order": 0},
+  {"id": "dept_secretariat", "organizationId": "org_base", "name": "秘书与职能部门", "parentId": "dept_congress", "leaderId": "mem_002", "status": "active", "order": 1},
+  {"id": "dept_c1_top", "organizationId": "org_class_1", "name": "班级代表大会", "parentId": null, "leaderId": null, "status": "active", "order": 0},
+  {"id": "dept_c1_business", "organizationId": "org_class_1", "name": "业务组", "parentId": "dept_c1_top", "leaderId": "mem_004", "status": "active", "order": 0}
+]

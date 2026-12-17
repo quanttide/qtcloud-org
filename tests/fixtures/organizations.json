@@ -1,0 +1,8 @@
+[
+  {"id": "org_alliance", "name": "联盟", "type": "alliance", "parentId": null, "status": "active", "order": 0},
+  {"id": "org_company", "name": "公司", "type": "company", "parentId": "org_alliance", "tag": "子公司", "status": "active", "order": 0},
+  {"id": "org_base", "name": "实训基地", "type": "base", "parentId": "org_alliance", "tag": "母公司", "status": "active", "order": 1},
+  {"id": "org_class_1", "name": "班级一", "type": "class", "parentId": "org_base", "status": "active", "order": 0},
+  {"id": "org_class_2", "name": "班级二", "type": "class", "parentId": "org_base", "status": "active", "order": 1},
+  {"id": "org_old", "name": "已撤销班级", "type": "class", "parentId": "org_base", "status": "archived", "order": 9}
+]

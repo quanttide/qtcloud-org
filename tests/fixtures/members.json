@@ -1,0 +1,57 @@
+[
+  {
+    "id": "mem_001",
+    "name": "张三",
+    "status": "active",
+    "departmentId": "dept_governance",
+    "organizationId": "org_base",
+    "positions": ["pos_001"],
+    "duty": "治理与决策",
+    "source": "组织名册",
+    "updatedAt": "2026-12-16T08:00:00Z"
+  },
+  {
+    "id": "mem_002",
+    "name": "李四",
+    "status": "active",
+    "departmentId": "dept_secretariat",
+    "organizationId": "org_base",
+    "positions": ["pos_002"],
+    "duty": "秘书与职能事务",
+    "source": "组织名册",
+    "updatedAt": "2026-12-16T09:00:00Z"
+  },
+  {
+    "id": "mem_003",
+    "name": "张三",
+    "status": "active",
+    "departmentId": "dept_c1_business",
+    "organizationId": "org_class_1",
+    "positions": [],
+    "duty": "班级成员",
+    "source": "组织名册",
+    "updatedAt": "2026-12-15T08:00:00Z"
+  },
+  {
+    "id": "mem_004",
+    "name": "王五",
+    "status": "active",
+    "departmentId": "dept_c1_business",
+    "organizationId": "org_class_1",
+    "positions": [],
+    "duty": "班级业务",
+    "source": "组织名册",
+    "updatedAt": "2026-12-15T09:00:00Z"
+  },
+  {
+    "id": "mem_005",
+    "name": "赵六",
+    "status": "active",
+    "departmentId": "dept_c1_business",
+    "organizationId": "org_class_1",
+    "positions": ["pos_c1"],
+    "duty": "班级负责人",
+    "source": "组织名册",
+    "updatedAt": "2026-12-15T10:00:00Z"
+  }
+]

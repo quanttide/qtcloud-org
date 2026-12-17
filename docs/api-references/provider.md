@@ -11,11 +11,14 @@ qtcloud-org provider 的 HTTP 接口清单，供组织云 Studio 消费：组织
 | 请求与响应 | JSON，`Content-Type: application/json` |
 | 成功状态 | 读 200，创建 201，删除 204 |
 | 失败响应 | `{"error": "..."}` + HTTP 状态码 |
-| 读接口 | 公开，无 token |
+| 公开读 | 无 token，仅结构数据：`/healthz`、`/version`、`/organizations`、`/departments`、`/positions` |
+| 内部读 | 需登录（任一有效用户 token）：`/members`、`/members/{id}`、`/groups`、`/report-relations`、`/change-records`、`/monitor/status` |
 | 写接口 | 需管理员，`Authorization: Bearer <token>`，经 qtcloud-auth 核对且 `role=admin` |
 | ETag | 读/写响应带 `ETag`（整份表对象的 SHA-256）；`PUT` 可带 `If-Match`，过期回 412，不带则直接覆盖 |
 | 存储 | 由 `QTCLOUD_ORG_STORE` 选择：`memory`（默认，测试用）或 `oss`（生产，每表一个对象） |
-| 脱敏 | 所有接口不返回邮箱、手机号、客户名与链接；人员只保留姓名、职务与工作内容 |
+| 脱敏 | 所有接口不返回邮箱、手机号、客户名与链接；公开读不含任何人员信息；内部读仍只保留姓名、职务与工作内容 |
+
+公开读只出组织结构，任何互联网用户可读；成员、分组、汇报关系与变更记录属内部数据，须登录后读取，且同样脱敏。
 
 错误码含义：
 
@@ -31,36 +34,36 @@ qtcloud-org provider 的 HTTP 接口清单，供组织云 Studio 消费：组织
 
 ## 端点
 
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| GET | `/healthz` | 健康检查 |
-| GET | `/version` | 服务名与版本 |
-| GET | `/monitor/status` | 飞书监测全局状态（顶栏状态） |
-| GET | `/organizations` | 组织列表（组织间汇报数据源） |
-| GET | `/organizations/{id}` | 单个组织 |
-| POST | `/organizations` | 新建组织（可复制模板） |
-| PUT | `/organizations/{id}` | 改名、调整上级、调整类型、归档 |
-| DELETE | `/organizations/{id}` | 归档组织（有下级时 409） |
-| GET | `/departments` | 部门列表（组织内汇报数据源） |
-| POST | `/departments` | 新建部门 |
-| PUT | `/departments/{id}` | 改名、调整上级、设负责人 |
-| DELETE | `/departments/{id}` | 删除部门（有子部门或岗位时 409） |
-| GET | `/positions` | 岗位列表 |
-| POST | `/positions` | 新建岗位 |
-| PUT | `/positions/{id}` | 修改岗位 |
-| DELETE | `/positions/{id}` | 删除岗位（仍挂在成员名下时 409） |
-| GET | `/members` | 成员列表 |
-| GET | `/members/{id}` | 成员详情 |
-| GET | `/groups` | 分组列表 |
-| POST | `/groups` | 新建分组 |
-| PUT | `/groups/{id}` | 修改分组 |
-| DELETE | `/groups/{id}` | 删除分组 |
-| GET | `/report-relations` | 汇报关系列表 |
-| POST | `/report-relations` | 新建汇报关系 |
-| PUT | `/report-relations/{id}` | 修改汇报关系 |
-| DELETE | `/report-relations/{id}` | 解除汇报关系 |
-| GET | `/change-records` | 变更记录（职位监测数据源，支持来源筛选） |
-| GET | `/change-records/{id}` | 单条变更记录 |
+| 方法 | 路径 | 访问 | 说明 |
+|------|------|------|------|
+| GET | `/healthz` | 公开 | 健康检查 |
+| GET | `/version` | 公开 | 服务名与版本 |
+| GET | `/monitor/status` | 内部 | 飞书监测全局状态（顶栏状态） |
+| GET | `/organizations` | 公开 | 组织列表（组织间汇报数据源） |
+| GET | `/organizations/{id}` | 公开 | 单个组织 |
+| POST | `/organizations` | 管理员 | 新建组织（可复制模板） |
+| PUT | `/organizations/{id}` | 管理员 | 改名、调整上级、调整类型、归档 |
+| DELETE | `/organizations/{id}` | 管理员 | 归档组织（有下级时 409） |
+| GET | `/departments` | 公开 | 部门列表（组织内汇报数据源） |
+| POST | `/departments` | 管理员 | 新建部门 |
+| PUT | `/departments/{id}` | 管理员 | 改名、调整上级、设负责人 |
+| DELETE | `/departments/{id}` | 管理员 | 删除部门（有子部门、岗位或汇报关系时 409） |
+| GET | `/positions` | 公开 | 岗位列表 |
+| POST | `/positions` | 管理员 | 新建岗位 |
+| PUT | `/positions/{id}` | 管理员 | 修改岗位 |
+| DELETE | `/positions/{id}` | 管理员 | 删除岗位（仍挂在成员名下或存在汇报关系时 409） |
+| GET | `/members` | 内部 | 成员列表（分页） |
+| GET | `/members/{id}` | 内部 | 成员详情 |
+| GET | `/groups` | 内部 | 分组列表 |
+| POST | `/groups` | 管理员 | 新建分组 |
+| PUT | `/groups/{id}` | 管理员 | 修改分组 |
+| DELETE | `/groups/{id}` | 管理员 | 删除分组 |
+| GET | `/report-relations` | 内部 | 汇报关系列表 |
+| POST | `/report-relations` | 管理员 | 新建汇报关系 |
+| PUT | `/report-relations/{id}` | 管理员 | 修改汇报关系 |
+| DELETE | `/report-relations/{id}` | 管理员 | 解除汇报关系 |
+| GET | `/change-records` | 内部 | 变更记录（职位监测数据源，分页，支持来源筛选） |
+| GET | `/change-records/{id}` | 内部 | 单条变更记录 |
 
 ## 辅助接口
 
@@ -251,7 +254,7 @@ curl "https://api.quanttide.com/qtcloud-org/departments?organizationId=org_base"
 
 ### DELETE /departments/{id}
 
-删除护栏：有未归档子部门回 409 `department has children`；有未归档岗位回 409 `department has positions`。
+删除护栏：有未归档子部门回 409 `department has children`；有未归档岗位回 409 `department has positions`；有 active 汇报关系指向该部门回 409 `department has report relations`。
 
 ## 岗位
 
@@ -287,38 +290,53 @@ curl "https://api.quanttide.com/qtcloud-org/departments?organizationId=org_base"
 
 ### DELETE /positions/{id}
 
-删除护栏：仍挂在成员名下（存在 active 任职）回 409 `position has members`。
+删除护栏：仍挂在成员名下（存在 active 任职）回 409 `position has members`；存在 active 汇报关系指向该岗位回 409 `position has report relations`。
 
 ## 成员
 
 ### GET /members
 
-查询参数：`organizationId`、`departmentId`、`status`（`active` / `departed`），均可选。返回成员及其兼任岗位，只读——入职、离职、交接等流程归人事云，组织云只消费结果。
+返回成员及其兼任岗位，只读——入职、离职、交接等流程归人事云，组织云只消费结果。分页返回，响应为列表封套 `{"items": [...], "nextCursor": "..."}`（`nextCursor` 为 `null` 表示没有下一页）。
+
+| 查询参数 | 必填 | 说明 |
+|----------|------|------|
+| `organizationId` | 否 | 按所属组织过滤 |
+| `departmentId` | 否 | 按主部门过滤 |
+| `status` | 否 | `active` / `departed` |
+| `q` | 否 | 关键词，匹配姓名与工作内容，不区分大小写 |
+| `sort` | 否 | `name`（默认，按姓名升序）/ `updatedAt`（最近核对优先） |
+| `limit` | 否 | 每页条数，默认 50，最大 200 |
+| `cursor` | 否 | 上一页返回的 `nextCursor`，首页不传 |
 
 ```bash
-curl "https://api.quanttide.com/qtcloud-org/members?departmentId=dept_governance"
+curl "https://api.quanttide.com/qtcloud-org/members?departmentId=dept_governance&q=张三&limit=50"
 ```
 
 ```json
-[
-  {
-    "id": "mem_001",
-    "name": "张三",
-    "status": "active",
-    "departmentId": "dept_governance",
-    "organizationId": "org_base",
-    "positions": [
-      {"id": "pos_001", "name": "负责人", "departmentName": "治理与决策机构"}
-    ],
-    "groups": [
-      {"id": "grp_001", "name": "分组一", "duty": "课程研发"}
-    ],
-    "duty": "名册职责与近期工作内容摘要",
-    "source": "组织名册",
-    "updatedAt": "2026-12-16T08:00:00Z"
-  }
-]
+{
+  "items": [
+    {
+      "id": "mem_001",
+      "name": "张三",
+      "status": "active",
+      "departmentId": "dept_governance",
+      "organizationId": "org_base",
+      "positions": [
+        {"id": "pos_001", "name": "负责人", "departmentName": "治理与决策机构"}
+      ],
+      "groups": [
+        {"id": "grp_001", "name": "分组一", "duty": "课程研发"}
+      ],
+      "duty": "名册职责与近期工作内容摘要",
+      "source": "组织名册",
+      "updatedAt": "2026-12-16T08:00:00Z"
+    }
+  ],
+  "nextCursor": null
+}
 ```
+
+`items` 内字段：
 
 | 字段 | 类型 | 说明 |
 |------|------|------|
@@ -373,7 +391,7 @@ curl "https://api.quanttide.com/qtcloud-org/members?departmentId=dept_governance
 {"organizationId": "org_class_1", "name": "课程组", "duty": "课程研发", "memberNames": ["张三", "李四"]}
 ```
 
-`name` 必填且同组织内唯一（409）。`memberIds` 与 `memberNames` 二选一：`memberNames` 按姓名匹配未归档成员，匹配不到回 400 `member not found: <name>`。
+`name` 必填且同组织内唯一（409）。正式客户端一律使用 `memberIds`；`memberNames` 仅为便捷导入，与 `memberIds` 二选一：按姓名匹配未归档成员，匹配不到回 400 `member not found: <name>`，同名成员多于一人时拒绝自动匹配并回 400 `ambiguous member name: <name>`。
 
 ### PUT /groups/{id} · DELETE /groups/{id}
 
@@ -405,9 +423,25 @@ curl "https://api.quanttide.com/qtcloud-org/members?departmentId=dept_governance
 | `reportsToId` | string | 对应类型的对象 id |
 | `active` | boolean | 关系是否生效 |
 
+### 图关系约束（汇报关系）
+
+汇报关系是一张有向图，节点为 `member`、`position`、`department`，写入时统一校验：
+
+- 节点存在且属于同一组织，否则 400 `reporting node mismatch`；
+- 禁止自环（向自己汇报），否则 400 `self reporting relation`；
+- 禁止环路（A 向 B 汇报且 B 经任一链路向 A 汇报），写前全图检测，否则 400 `reporting cycle detected`；
+- 同一 `(memberId, positionId)` 同时只允许一条 `active` 关系，重复回 409 `active relation exists`；
+- 多岗位：同一成员可因不同岗位各有一条汇报链，各链独立校验、独立展示，互不合并。
+
+### 删除与离任处理
+
+- 岗位存在 active 汇报关系时不可删（409 `position has report relations`）；部门存在 active 汇报关系时不可删（409 `department has report relations`）；
+- 成员离任由人事云写入 `status=departed` 时，该成员相关的 active 汇报关系自动置 `active=false`，并追加一条 `source=feishu`（或同步来源）的变更记录；
+- 汇报关系本身用 `DELETE` 解除，解除同样留痕。
+
 ### POST /report-relations · PUT /report-relations/{id} · DELETE /report-relations/{id}
 
-写入时校验 `memberId`、`positionId`、`reportsToId` 存在且属于同一组织，否则 400；解除关系用 `DELETE`。
+写入时按上述图关系约束校验，非法回 400 / 409；成功创建回 201，解除回 204，并附 `changeRecordId`。
 
 ## 变更记录（职位监测）
 
@@ -422,32 +456,38 @@ curl "https://api.quanttide.com/qtcloud-org/members?departmentId=dept_governance
 | `objectId` | 指定对象 |
 | `since` | ISO 8601，只返回该时间之后 |
 | `limit` | 默认 50，最大 200 |
+| `cursor` | 上一页返回的 `nextCursor`，首页不传 |
 
-按 `timestamp` 倒序返回。飞书侧记录只保留职位与职务相关信息，已脱敏（不含邮箱、客户名、链接等）。
+按 `timestamp` 倒序分页返回，响应为列表封套 `{"items": [...], "nextCursor": "..."}`。飞书侧记录只保留职位与职务相关信息，已脱敏（不含邮箱、客户名、链接等）。
 
 ```bash
 curl "https://api.quanttide.com/qtcloud-org/change-records?source=local&limit=20"
 ```
 
 ```json
-[
-  {
-    "id": "chg_001",
-    "source": "local",
-    "objectType": "position",
-    "objectId": "pos_001",
-    "objectName": "负责人",
-    "field": "headcount",
-    "oldValue": "1",
-    "newValue": "2",
-    "summary": "负责人编制由 1 调为 2",
-    "authorId": "mem_009",
-    "timestamp": "2026-12-17T04:10:00Z",
-    "approval": "auto",
-    "commitId": null
-  }
-]
+{
+  "items": [
+    {
+      "id": "chg_001",
+      "source": "local",
+      "objectType": "position",
+      "objectId": "pos_001",
+      "objectName": "负责人",
+      "field": "headcount",
+      "oldValue": "1",
+      "newValue": "2",
+      "summary": "负责人编制由 1 调为 2",
+      "authorId": "mem_009",
+      "timestamp": "2026-12-17T04:10:00Z",
+      "approval": "auto",
+      "commitId": null
+    }
+  ],
+  "nextCursor": null
+}
 ```
+
+`items` 内字段：
 
 | 字段 | 类型 | 说明 |
 |------|------|------|

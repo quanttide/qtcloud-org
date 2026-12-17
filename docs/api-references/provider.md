@@ -12,13 +12,13 @@ qtcloud-org provider 的 HTTP 接口清单，供组织云 Studio 消费：组织
 | 成功状态 | 读 200，创建 201，删除 204 |
 | 失败响应 | `{"error": "..."}` + HTTP 状态码 |
 | 公开读 | 无 token，仅结构数据：`/healthz`、`/version`、`/organizations`、`/departments`、`/positions` |
-| 内部读 | 需登录（任一有效用户 token）：`/members`、`/members/{id}`、`/groups`、`/report-relations`、`/change-records`、`/monitor/status` |
+| 内部读 | 需登录（任一有效用户 token，不要求 `role=admin`）：`/members`、`/members/{id}`、`/groups`、`/report-relations`、`/change-records`、`/monitor/status` |
 | 写接口 | 需管理员，`Authorization: Bearer <token>`，经 qtcloud-auth 核对且 `role=admin` |
-| ETag | 读/写响应带 `ETag`（整份表对象的 SHA-256）；`PUT` 可带 `If-Match`，过期回 412，不带则直接覆盖 |
+| ETag | 资源级（该资源规范 JSON 的 SHA-256）；单资源 GET 带 ETag，PUT / DELETE 可带 `If-Match`，不匹配回 412；详情见下方「ETag 与并发控制」 |
 | 存储 | 由 `QTCLOUD_ORG_STORE` 选择：`memory`（默认，测试用）或 `oss`（生产，每表一个对象） |
 | 脱敏 | 所有接口不返回邮箱、手机号、客户名与链接；公开读不含任何人员信息；内部读仍只保留姓名、职务与工作内容 |
 
-公开读只出组织结构，任何互联网用户可读；成员、分组、汇报关系与变更记录属内部数据，须登录后读取，且同样脱敏。
+公开读只出组织结构，任何互联网用户可读；成员、分组、汇报关系与变更记录属内部数据，须登录后读取（任一有效用户身份即可，不要求管理员），且同样脱敏。所有 GET 子资源均归入对应档案：`/organizations/{id}` 属公开读。
 
 错误码含义：
 
@@ -303,10 +303,10 @@ curl "https://api.quanttide.com/qtcloud-org/departments?organizationId=org_base"
 | `organizationId` | 否 | 按所属组织过滤 |
 | `departmentId` | 否 | 按主部门过滤 |
 | `status` | 否 | `active` / `departed` |
-| `q` | 否 | 关键词，匹配姓名与工作内容，不区分大小写 |
-| `sort` | 否 | `name`（默认，按姓名升序）/ `updatedAt`（最近核对优先） |
+| `q` | 否 | 关键词，只匹配成员姓名，不区分大小写 |
+| `sort` | 否 | `name`（默认，按姓名升序，同姓名按 `id` 升序）/ `updatedAt`（最近核对优先，同时间按 `id` 升序） |
 | `limit` | 否 | 每页条数，默认 50，最大 200 |
-| `cursor` | 否 | 上一页返回的 `nextCursor`，首页不传 |
+| `cursor` | 否 | 不透明游标，取上一页返回的 `nextCursor`，首页不传；客户端不解析其内容 |
 
 ```bash
 curl "https://api.quanttide.com/qtcloud-org/members?departmentId=dept_governance&q=张三&limit=50"
@@ -391,7 +391,13 @@ curl "https://api.quanttide.com/qtcloud-org/members?departmentId=dept_governance
 {"organizationId": "org_class_1", "name": "课程组", "duty": "课程研发", "memberNames": ["张三", "李四"]}
 ```
 
-`name` 必填且同组织内唯一（409）。正式客户端一律使用 `memberIds`；`memberNames` 仅为便捷导入，与 `memberIds` 二选一：按姓名匹配未归档成员，匹配不到回 400 `member not found: <name>`，同名成员多于一人时拒绝自动匹配并回 400 `ambiguous member name: <name>`。
+`name` 必填且同组织内唯一（409）。正式客户端一律使用 `memberIds`；`memberNames` 仅为便捷导入，与 `memberIds` 二选一。`memberNames` 采用全量原子解析：所有名字都解析成功后才创建/修改分组，任一失败则整个请求不生效（不部分成功）。
+
+| 情况 | 状态码 | 错误信息 |
+|------|--------|----------|
+| 姓名无对应该组织未归档成员 | 400 | `member not found: <name>` |
+| 姓名对应多个未归档成员（重名） | 400 | `ambiguous member name: <name>` |
+| 同时传 `memberIds` 与 `memberNames` | 400 | `memberIds and memberNames are mutually exclusive` |
 
 ### PUT /groups/{id} · DELETE /groups/{id}
 
@@ -423,20 +429,33 @@ curl "https://api.quanttide.com/qtcloud-org/members?departmentId=dept_governance
 | `reportsToId` | string | 对应类型的对象 id |
 | `active` | boolean | 关系是否生效 |
 
+### 图节点与边定义
+
+汇报关系是一张有向图，节点身份如下：
+
+| 节点 | 身份 | 说明 |
+|------|------|------|
+| 成员节点 | `member` + `memberId` | 用于 `reportsToType=member` |
+| 岗位节点 | `position` + `positionId` | 用于 `reportsToType=position` |
+| 部门节点 | `department` + `departmentId` | 用于 `reportsToType=department` |
+
+每条关系是一条边：从「任职节点」`(memberId, positionId)` 指向目标节点 `(reportsToType, reportsToId)`。同一成员兼任多个岗位时，各岗位是独立的岗位节点，不得因为 `memberId` 相同而合并节点。
+
 ### 图关系约束（汇报关系）
 
-汇报关系是一张有向图，节点为 `member`、`position`、`department`，写入时统一校验：
+写入时在**同一组织内全部 active 关系构成的整图**上统一校验（不只看本次写入的局部链路）：
 
 - 节点存在且属于同一组织，否则 400 `reporting node mismatch`；
-- 禁止自环（向自己汇报），否则 400 `self reporting relation`；
+- 禁止自环（边两端为同一节点），否则 400 `self reporting relation`；
 - 禁止环路（A 向 B 汇报且 B 经任一链路向 A 汇报），写前全图检测，否则 400 `reporting cycle detected`；
-- 同一 `(memberId, positionId)` 同时只允许一条 `active` 关系，重复回 409 `active relation exists`；
+- 同一 `(memberId, positionId)` 同时只允许一条 `active` 关系，重复回 409 `active report relation already exists`；
+- `PUT` 更新关系时，环路检测与重复校验均排除当前关系自身；
 - 多岗位：同一成员可因不同岗位各有一条汇报链，各链独立校验、独立展示，互不合并。
 
 ### 删除与离任处理
 
-- 岗位存在 active 汇报关系时不可删（409 `position has report relations`）；部门存在 active 汇报关系时不可删（409 `department has report relations`）；
-- 成员离任由人事云写入 `status=departed` 时，该成员相关的 active 汇报关系自动置 `active=false`，并追加一条 `source=feishu`（或同步来源）的变更记录；
+- 岗位存在 active 汇报关系时不可删（409 `position has report relations`）；部门存在 active 汇报关系时不可删（409 `department has report relations`）；护栏检查该对象是否出现在任一 active 关系的两端（岗位：源端 `positionId` 或目标端 `reportsToType=position`；部门：目标端 `reportsToType=department`）；
+- 成员状态由人事云权威维护：人事云写入成员 `status=departed` 后，Provider 在消费该变更时于**同一事务**内完成三件事：更新成员状态、将该成员相关的 active 汇报关系置 `active=false`、追加一条变更记录（`source=feishu` 或对应同步来源）；不同步停用关系或不同步留痕视为事务失败，整体回滚；
 - 汇报关系本身用 `DELETE` 解除，解除同样留痕。
 
 ### POST /report-relations · PUT /report-relations/{id} · DELETE /report-relations/{id}
@@ -456,9 +475,9 @@ curl "https://api.quanttide.com/qtcloud-org/members?departmentId=dept_governance
 | `objectId` | 指定对象 |
 | `since` | ISO 8601，只返回该时间之后 |
 | `limit` | 默认 50，最大 200 |
-| `cursor` | 上一页返回的 `nextCursor`，首页不传 |
+| `cursor` | 不透明游标，取上一页返回的 `nextCursor`，首页不传；客户端不解析其内容 |
 
-按 `timestamp` 倒序分页返回，响应为列表封套 `{"items": [...], "nextCursor": "..."}`。飞书侧记录只保留职位与职务相关信息，已脱敏（不含邮箱、客户名、链接等）。
+按 `timestamp` 倒序分页返回，同一时间按 `id` 倒序作为稳定排序键（连续翻页不重复、不遗漏），响应为列表封套 `{"items": [...], "nextCursor": "..."}`。飞书侧记录只保留职位与职务相关信息，已脱敏（不含邮箱、客户名、链接等）。
 
 ```bash
 curl "https://api.quanttide.com/qtcloud-org/change-records?source=local&limit=20"
@@ -512,3 +531,15 @@ curl "https://api.quanttide.com/qtcloud-org/change-records?source=local&limit=20
 ## 写入留痕
 
 组织、部门、岗位、分组、汇报关系的所有写操作（POST / PUT / DELETE）自动追加一条 `source=local` 的变更记录，返回体附 `changeRecordId`；客户端不需要也不允许直接写入 `/change-records`。
+
+## ETag 与并发控制
+
+| 项 | 规则 |
+|----|------|
+| 覆盖范围 | 资源级：单个资源（组织、部门、岗位、成员、分组、汇报关系）的规范 JSON 的 SHA-256；列表响应不带 ETag |
+| 读取 | 单资源 GET（`/organizations/{id}`、`/members/{id}` 等）返回 `ETag` 响应头，PUT 响应的新 ETag 同位置返回 |
+| PUT | 支持 `If-Match`：与当前资源 ETag 一致才执行，否则 412；不带 `If-Match` 则无条件覆盖 |
+| DELETE | 支持可选 `If-Match`：带上则校验 ETag，不带则直接执行（资源不存在回 404） |
+| POST | 不校验 ETag（创建新资源无并发基线），返回 201 与新资源 `ETag` |
+| 不带 `If-Match` | 仅允许导入 / 迁移脚本无条件执行；Studio 正式客户端写操作必须带读时拿到的 `If-Match` |
+| 联动写入 | 离职停用关系、删除归档、自动留痕等在多表同时写入时，于同一事务内提交（关系表、成员表、变更记录表原子一致）；事务提交后相关资源 ETag 随之变化，不存在只改关系未写审计的中间状态 |
